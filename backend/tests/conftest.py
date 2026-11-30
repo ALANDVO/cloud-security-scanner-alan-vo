@@ -5,9 +5,7 @@ from fastapi.testclient import TestClient
 import tempfile
 import os
 
-from app.core.database import Base, get_db
 from app.core.config import settings
-from app.main import create_app
 
 
 @pytest.fixture(scope="session")
@@ -22,6 +20,7 @@ def test_db_path():
 @pytest.fixture(scope="session")
 def test_engine(test_db_path):
     engine = create_engine(f"sqlite:///{test_db_path}", connect_args={"check_same_thread": False})
+    from app.core.database import Base
     Base.metadata.create_all(bind=engine)
     yield engine
     Base.metadata.drop_all(bind=engine)
@@ -30,6 +29,7 @@ def test_engine(test_db_path):
 
 @pytest.fixture(scope="function")
 def db_session(test_engine):
+    from app.core.database import Base, SessionLocal
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
     session = TestingSessionLocal()
     try:
@@ -49,6 +49,8 @@ def client(db_session, test_engine, test_db_path, monkeypatch):
     monkeypatch.setattr(db_module, "engine", test_engine)
     monkeypatch.setattr(db_module, "SessionLocal", sessionmaker(autocommit=False, autoflush=False, bind=test_engine))
     monkeypatch.setattr(settings, "database_url", f"sqlite:///{test_db_path}")
+
+    from app.main import create_app
 
     def override_get_db():
         try:
