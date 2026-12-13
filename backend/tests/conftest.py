@@ -6,6 +6,7 @@ import tempfile
 import os
 
 from app.core.config import settings
+from app.core.database import get_db
 
 
 @pytest.fixture(scope="session")
