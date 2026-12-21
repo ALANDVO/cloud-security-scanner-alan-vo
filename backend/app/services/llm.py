@@ -425,6 +425,8 @@ Be concise, executive-focused, and action-oriented. Use markdown formatting.
         findings_count = scan.get("findings_count", 0)
         critical = scan.get("severity_counts", {}).get("critical", 0)
         high = scan.get("severity_counts", {}).get("high", 0)
+        medium = scan.get("severity_counts", {}).get("medium", 0)
+        info = scan.get("severity_counts", {}).get("info", 0)
         cloud = scan.get("cloud", "unknown").upper()
 
         # Determine risk rating
@@ -432,8 +434,10 @@ Be concise, executive-focused, and action-oriented. Use markdown formatting.
             risk_rating = "Critical"
         elif high > 0:
             risk_rating = "High"
-        elif findings_count > 0:
+        elif medium > 0:
             risk_rating = "Medium"
+        elif findings_count > 0 and info > 0:
+            risk_rating = "Low"
         else:
             risk_rating = "Low"
 

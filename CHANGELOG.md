@@ -1,6 +1,23 @@
 # Changelog
 
+## 1.10.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.9.0 — work-in-progress checkpoint
+## 1.9.1 — work-in-progress checkpoint
+
+### Fixed
+- Fixed `_fallback_executive_summary` risk rating logic in LLM service to correctly assign "Low" risk when all findings are informational severity (info only), rather than incorrectly assigning "Medium". Added `medium` and `info` severity count extractions and updated the risk rating prioritization to check `medium > 0` before falling back to "Medium" based on any findings count.
+
+### Changed
+- Updated risk rating determination in `_fallback_executive_summary` method (`backend/app/services/llm.py`):
+  - Added `medium = scan.get("severity_counts", {}).get("medium", 0)` extraction
+  - Added `info = scan.get("severity_counts", {}).get("info", 0)` extraction
+  - Updated risk rating logic to check `medium > 0` before `findings_count > 0`
+  - Updated `findings_count > 0 and info > 0` condition for "Low" risk rating
+
+All 75 backend tests pass.
 
 Partial code published for continued development. Known issues: STATUS.md.
 
