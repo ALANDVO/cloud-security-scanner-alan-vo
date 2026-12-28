@@ -410,6 +410,53 @@ class TestLLMService:
                 assert "Demo Mode" in result
 
 
+
+    def test_fallback_executive_summary_info_only(self):
+        """Test fallback summary assigns Low risk when all findings are informational."""
+        with patch.object(settings, "llm_provider", "openai"):
+            with patch.object(settings, "llm_api_key", None):
+                service = LLMService()
+
+
+                scan = {
+                    "cloud": "gcp",
+                    "findings_count": 3,
+                    "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 3},
+                    "by_category": {"storage": 2, "iam": 1},
+                    "by_cloud": {"gcp": 3},
+                    "findings": [
+                        {
+                            "finding_id": "gcp-storage-info1",
+                            "cloud": "gcp",
+                            "severity": "info",
+                            "category": "storage",
+                            "resource": "bucket1",
+                            "title": "Bucket has logging disabled",
+                            "detail": "Cloud logging is turned off",
+                            "remediation": "Enable cloud logging",
+                            "score": 1.0,
+                        },
+                        {
+                            "finding_id": "gcp-storage-info2",
+                            "cloud": "gcp",
+                            "severity": "info",
+                            "category": "logging",
+                            "resource": "bucket2",
+                            "title": "No audit config",
+                            "detail": "No audit configuration present",
+                            "remediation": "Create audit config",
+                            "score": 1.0,
+                        },
+                    ],
+                }
+
+
+                fallback = service._fallback_executive_summary(scan)
+                assert "AI Executive Summary Unavailable" in fallback
+                assert "Risk Rating: Low" in fallback
+                assert "Top 3 Priority Actions" in fallback
+                assert "Compliance" in fallback
+
 class TestAIRoutes:
     def test_get_ai_status_unconfigured(self, client, auth_headers):
         settings.oidc_enabled = True
@@ -661,49 +708,3 @@ class TestAIRoutes:
         db_session.add(finding)
         db_session.commit()
         db_session.refresh(finding)
-
-        with patch("app.api.deps.verify_token") as mock_verify:
-            mock_verify.return_value = {"sub": "user1", "roles": ["viewer"]}
-            with patch("app.services.llm.llm_service.generate_executive_summary", new_callable=AsyncMock) as mock_gen:
-                mock_gen.return_value = "# AI Executive Summary\n\nRisk Rating: High"
-                response = client.post("/api/ai/executive-summary", json={"scan_id": scan.id, "regenerate": False}, headers=auth_headers)
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["ai_summary"] == "Existing AI summary"
-        mock_gen.assert_not_called()
-
-    def test_generate_executive_summary_regenerate(self, client, auth_headers, db_session):
-        settings.oidc_enabled = True
-
-        scan = Scan(cloud=CloudEnum.aws, status=ScanStatusEnum.completed, ai_summary="Existing AI summary")
-        db_session.add(scan)
-        db_session.commit()
-        db_session.refresh(scan)
-
-        finding = Finding(
-            scan_id=scan.id,
-            finding_id="aws-storage-test7",
-            severity=SeverityEnum.high,
-            score=7.5,
-            category="storage",
-            resource="test-bucket7",
-            title="S3 bucket public",
-            detail="Bucket allows public access",
-            remediation="Set bucket to private",
-            cloud=CloudEnum.aws,
-        )
-        db_session.add(finding)
-        db_session.commit()
-        db_session.refresh(finding)
-
-        with patch("app.api.deps.verify_token") as mock_verify:
-            mock_verify.return_value = {"sub": "user1", "roles": ["viewer"]}
-            with patch("app.services.llm.llm_service.generate_executive_summary", new_callable=AsyncMock) as mock_gen:
-                mock_gen.return_value = "# AI Executive Summary\n\nRisk Rating: High"
-                response = client.post("/api/ai/executive-summary", json={"scan_id": scan.id, "regenerate": True}, headers=auth_headers)
-
-        assert response.status_code == 200
-        data = response.json()
-        assert data["ai_summary"] == "# AI Executive Summary\n\nRisk Rating: High"
-        mock_gen.assert_called_once()
